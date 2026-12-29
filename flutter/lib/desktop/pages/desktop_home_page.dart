@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 import 'dart:convert';
 
@@ -85,10 +86,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           alignment: Alignment.center,
           child: loadPowered(context),
         ),
-      Align(
-        alignment: Alignment.center,
-        child: loadLogo(),
-      ),
+      const _AbcTitle(),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
@@ -125,14 +123,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ).marginOnly(bottom: 6, right: 6)
       ]);
     }
+    children.add(const _AbcFooter());
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
         width: isIncomingOnly ? 280.0 : 200.0,
-        color: Theme.of(context).colorScheme.background,
+        color: const Color(0xFF0F172A),
         child: Stack(
           children: [
+            const Positioned.fill(child: _AbcMatrix()),
             Column(
               children: [
                 SingleChildScrollView(
@@ -188,64 +188,54 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   buildIDBoard(BuildContext context) {
     final model = gFFI.serverModel;
     return Container(
-      margin: const EdgeInsets.only(left: 20, right: 11),
-      height: 57,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+      margin: const EdgeInsets.only(left: 20, right: 16, top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 2,
-            decoration: const BoxDecoration(color: MyTheme.accent),
-          ).marginOnly(top: 5),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 25,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          translate("ID"),
-                          style: TextStyle(
-                              fontSize: 14,
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.color
-                                  ?.withOpacity(0.5)),
-                        ).marginOnly(top: 5),
-                        buildPopupMenu(context)
-                      ],
-                    ),
-                  ),
-                  Flexible(
-                    child: GestureDetector(
-                      onDoubleTap: () {
-                        Clipboard.setData(
-                            ClipboardData(text: model.serverId.text));
-                        showToast(translate("Copied"));
-                      },
-                      child: TextFormField(
-                        controller: model.serverId,
-                        readOnly: true,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.only(top: 10, bottom: 10),
-                        ),
-                        style: TextStyle(
-                          fontSize: 22,
-                        ),
-                      ).workaroundFreezeLinuxMint(),
-                    ),
-                  )
-                ],
-              ),
+            height: 25,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  translate("ID"),
+                  style: TextStyle(
+                      fontSize: 14,
+                      color: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.color
+                          ?.withOpacity(0.5)),
+                ).marginOnly(top: 5),
+                buildPopupMenu(context)
+              ],
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFFFFB300)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: GestureDetector(
+              onDoubleTap: () {
+                Clipboard.setData(ClipboardData(text: model.serverId.text));
+                showToast(translate("Copied"));
+              },
+              child: TextFormField(
+                controller: model.serverId,
+                readOnly: true,
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  filled: false,
+                  fillColor: Colors.transparent,
+                  contentPadding: EdgeInsets.only(top: 10, bottom: 10),
+                ),
+                style: TextStyle(
+                  fontSize: 22,
+                  color: Color(0xFFFFB300),
+                ),
+              ).workaroundFreezeLinuxMint(),
             ),
           ),
         ],
@@ -295,92 +285,99 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
     return Container(
-      margin: EdgeInsets.only(left: 20.0, right: 16, top: 13, bottom: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+      margin: EdgeInsets.only(left: 20.0, right: 16, top: 8, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 2,
-            height: 52,
-            decoration: BoxDecoration(color: MyTheme.accent),
+          AutoSizeText(
+            translate("One-time Password"),
+            style: TextStyle(fontSize: 14, color: textColor?.withOpacity(0.5)),
+            maxLines: 1,
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 7),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AutoSizeText(
-                    translate("One-time Password"),
-                    style: TextStyle(
-                        fontSize: 14, color: textColor?.withOpacity(0.5)),
-                    maxLines: 1,
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFFFB300)),
                   ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onDoubleTap: () {
-                            if (showOneTime) {
-                              Clipboard.setData(
-                                  ClipboardData(text: model.serverPasswd.text));
-                              showToast(translate("Copied"));
-                            }
-                          },
-                          child: TextFormField(
-                            controller: model.serverPasswd,
-                            readOnly: true,
-                            decoration: InputDecoration(
-                              border: InputBorder.none,
-                              contentPadding:
-                                  EdgeInsets.only(top: 14, bottom: 10),
-                            ),
-                            style: TextStyle(fontSize: 15),
-                          ).workaroundFreezeLinuxMint(),
-                        ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: GestureDetector(
+                    onDoubleTap: () {
+                      if (showOneTime) {
+                        Clipboard.setData(
+                            ClipboardData(text: model.serverPasswd.text));
+                        showToast(translate("Copied"));
+                      }
+                    },
+                    child: TextFormField(
+                      controller: model.serverPasswd,
+                      readOnly: true,
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        filled: false,
+                        fillColor: Colors.transparent,
+                        contentPadding: EdgeInsets.only(top: 14, bottom: 10),
                       ),
-                      if (showOneTime)
-                        AnimatedRotationWidget(
-                          onPressed: () => bind.mainUpdateTemporaryPassword(),
-                          child: Tooltip(
-                            message: translate('Refresh Password'),
-                            child: Obx(() => RotatedBox(
-                                quarterTurns: 2,
-                                child: Icon(
-                                  Icons.refresh,
-                                  color: refreshHover.value
-                                      ? textColor
-                                      : Color(0xFFDDDDDD),
-                                  size: 22,
-                                ))),
-                          ),
-                          onHover: (value) => refreshHover.value = value,
-                        ).marginOnly(right: 8, top: 4),
-                      if (!bind.isDisableSettings())
-                        InkWell(
-                          child: Tooltip(
-                            message: translate('Change Password'),
-                            child: Obx(
-                              () => Icon(
-                                Icons.edit,
-                                color: editHover.value
-                                    ? textColor
-                                    : Color(0xFFDDDDDD),
-                                size: 22,
-                              ).marginOnly(right: 8, top: 4),
-                            ),
-                          ),
-                          onTap: () => DesktopSettingPage.switch2page(
-                              SettingsTabKey.safety),
-                          onHover: (value) => editHover.value = value,
-                        ),
-                    ],
+                      style: TextStyle(fontSize: 15, color: Color(0xFFFFB300)),
+                    ).workaroundFreezeLinuxMint(),
                   ),
-                ],
+                ),
               ),
-            ),
+              if (showOneTime)
+                AnimatedRotationWidget(
+                  onPressed: () => bind.mainUpdateTemporaryPassword(),
+                  child: Tooltip(
+                    message: translate('Refresh Password'),
+                    child: Obx(() => RotatedBox(
+                        quarterTurns: 2,
+                        child: Icon(
+                          Icons.refresh,
+                          color: refreshHover.value
+                              ? textColor
+                              : Color(0xFFDDDDDD),
+                          size: 22,
+                        ))),
+                  ),
+                  onHover: (value) => refreshHover.value = value,
+                ).marginOnly(left: 8, right: 8, top: 4),
+              if (!bind.isDisableSettings())
+                InkWell(
+                  child: Tooltip(
+                    message: translate('Change Password'),
+                    child: Obx(
+                      () => Icon(
+                        Icons.edit,
+                        color: editHover.value ? textColor : Color(0xFFDDDDDD),
+                        size: 22,
+                      ).marginOnly(right: 8, top: 4),
+                    ),
+                  ),
+                  onTap: () => setPasswordDialog(),
+                  onHover: (value) => editHover.value = value,
+                ),
+            ],
           ),
+          // AbcInfo : accès direct au mot de passe permanent (accès non surveillé),
+          // sans passer par la page Sécurité verrouillée (aucune élévation UAC requise).
+          InkWell(
+            onTap: () => setPasswordDialog(),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.key, size: 15, color: const Color(0xFFFFB300)),
+                const SizedBox(width: 6),
+                Text(
+                  'Définir un mot de passe permanent',
+                  style: TextStyle(
+                    color: const Color(0xFFFFB300),
+                    fontSize: 12,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ],
+            ),
+          ).marginOnly(top: 10),
         ],
       ),
     );
@@ -624,15 +621,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           margin: EdgeInsets.fromLTRB(
               0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
           child: Container(
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Color.fromARGB(255, 226, 66, 188),
-                  Color.fromARGB(255, 244, 114, 124),
-                ],
-              )),
+              decoration: const BoxDecoration(color: Colors.transparent),
               padding: EdgeInsets.all(20),
               child: Column(
                   mainAxisAlignment: MainAxisAlignment.start,
@@ -643,7 +632,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                   child: Text(
                                 translate(title),
                                 style: TextStyle(
-                                    color: Colors.white,
+                                    color: Color(0xFF94A3B8),
                                     fontWeight: FontWeight.bold,
                                     fontSize: 15),
                               ).marginOnly(bottom: 6)),
@@ -655,7 +644,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                             translate(content),
                             style: TextStyle(
                                 height: 1.5,
-                                color: Colors.white,
+                                color: Color(0xFF94A3B8),
                                 fontWeight: FontWeight.normal,
                                 fontSize: 13),
                           ).marginOnly(bottom: 20)
@@ -670,10 +659,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                       padding: 8,
                                       isOutline: true,
                                       text: translate(btnText),
-                                      textColor: Colors.white,
-                                      borderColor: Colors.white,
-                                      textSize: 20,
-                                      radius: 10,
+                                      textColor: const Color(0xFFFFB300),
+                                      borderColor: const Color(0xFFFFB300),
+                                      textSize: 18,
+                                      radius: 0,
                                       onTap: onPressed,
                                     )
                                   ])
@@ -716,6 +705,18 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   @override
   void initState() {
     super.initState();
+    // AbcInfo : mot de passe à usage unique activé + module serveur actif dès l'ouverture
+    Future.delayed(const Duration(milliseconds: 800), () async {
+      try {
+        await bind.mainSetOption(
+            key: kOptionVerificationMethod, value: kUseBothPasswords);
+        await bind.mainSetOption(key: kOptionApproveMode, value: 'password');
+        if (!gFFI.serverModel.isStart) {
+          await gFFI.serverModel.startService();
+        }
+        await gFFI.serverModel.updatePasswordModel();
+      } catch (_) {}
+    });
     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
       await gFFI.serverModel.fetchID();
       final error = await bind.mainGetError();
@@ -978,9 +979,23 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
     return CustomAlertDialog(
       title: Row(
         mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(Icons.key, color: MyTheme.accent),
-          Text(translate("Set Password")).paddingOnly(left: 10),
+          const Icon(Icons.key, color: Color(0xFFFFB300), size: 20),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              translate("Set Password"),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              softWrap: true,
+              style: const TextStyle(
+                color: Color(0xFFFFB300),
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       ),
       content: ConstrainedBox(
@@ -996,8 +1011,13 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
                 Expanded(
                   child: TextField(
                     obscureText: true,
+                    cursorColor: const Color(0xFFFFB300),
                     decoration: InputDecoration(
                         labelText: translate('Password'),
+                        floatingLabelStyle:
+                            const TextStyle(color: Color(0xFFFFB300)),
+                        focusedBorder: const UnderlineInputBorder(
+                            borderSide: BorderSide(color: Color(0xFFFFB300))),
                         errorText: errMsg0.isNotEmpty ? errMsg0 : null),
                     controller: p0,
                     autofocus: true,
@@ -1026,8 +1046,13 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
                 Expanded(
                   child: TextField(
                     obscureText: true,
+                    cursorColor: const Color(0xFFFFB300),
                     decoration: InputDecoration(
                         labelText: translate('Confirmation'),
+                        floatingLabelStyle:
+                            const TextStyle(color: Color(0xFFFFB300)),
+                        focusedBorder: const UnderlineInputBorder(
+                            borderSide: BorderSide(color: Color(0xFFFFB300))),
                         errorText: errMsg1.isNotEmpty ? errMsg1 : null),
                     controller: p1,
                     onChanged: (value) {
@@ -1056,33 +1081,55 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
             SizedBox(
               height: showStatusTipOnMobile ? 0.0 : 8.0,
             ),
-            Obx(() => Wrap(
-                  runSpacing: showStatusTipOnMobile ? 2.0 : 8.0,
-                  spacing: 4,
-                  children: rules.map((e) {
-                    var checked = e.validate(rxPass.value.trim());
-                    return Chip(
-                        label: Text(
-                          e.name,
-                          style: TextStyle(
-                              color: checked
-                                  ? const Color(0xFF0A9471)
-                                  : Color.fromARGB(255, 198, 86, 157)),
-                        ),
-                        backgroundColor: checked
-                            ? const Color(0xFFD0F7ED)
-                            : Color.fromARGB(255, 247, 205, 232));
-                  }).toList(),
-                ))
+            Obx(() {
+              final pass = rxPass.value.trim();
+              Text lbl(int i, String text) => Text(
+                    text,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.normal,
+                      color: rules[i].validate(pass)
+                          ? const Color(0xFFFFB300)
+                          : const Color(0xFF94A3B8),
+                    ),
+                  );
+              const sep = Text(' - ',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)));
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [lbl(0, 'Chiffre'), sep, lbl(1, 'Majuscule')],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [lbl(2, 'Minuscule'), sep, lbl(3, 'Longueur >8')],
+                  ),
+                ],
+              );
+            })
           ],
         ),
       ),
       actions: (() {
-        final cancelButton = dialogButton(
-          "Cancel",
-          icon: Icon(Icons.close_rounded),
+        final orangeBtnStyle = OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFFFFB300),
+          side: const BorderSide(color: Color(0xFFFFB300)),
+          shape:
+              const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          minimumSize: const Size(0, 32),
+          textStyle:
+              const TextStyle(fontSize: 13, fontWeight: FontWeight.normal),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        );
+        final cancelButton = OutlinedButton(
+          style: orangeBtnStyle,
           onPressed: close,
-          isOutline: true,
+          child: Text(translate("Cancel")),
         );
         final removeButton = dialogButton(
           "Remove",
@@ -1105,10 +1152,10 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
           buttonStyle: ButtonStyle(
               backgroundColor: MaterialStatePropertyAll(Colors.red)),
         );
-        final okButton = dialogButton(
-          "OK",
-          icon: Icon(Icons.done_rounded),
+        final okButton = OutlinedButton(
+          style: orangeBtnStyle,
           onPressed: canSubmit ? submit : null,
+          child: Text(translate("OK")),
         );
         if (!isDesktop && !isWebDesktop && localPasswordSet) {
           return [
@@ -1132,13 +1179,230 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
           ];
         }
         return [
-          cancelButton,
-          if (localPasswordSet) removeButton,
-          okButton,
+          Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  cancelButton,
+                  if (localPasswordSet) ...[
+                    const SizedBox(width: 8),
+                    removeButton,
+                  ],
+                  const SizedBox(width: 8),
+                  okButton,
+                ],
+              ),
+            ),
+          ),
         ];
       })(),
       onSubmit: canSubmit ? submit : null,
       onCancel: close,
     );
   });
+}
+
+// ── AbcInfo : fond matrice (façon site abcinfo.ch) ──────────────────
+const _abcMatrixChars =
+    'アイウエオカキクケコサシスセソ0123456789ABCDEF><{}[]()';
+
+class _AbcMatrix extends StatefulWidget {
+  const _AbcMatrix();
+  @override
+  State<_AbcMatrix> createState() => _AbcMatrixState();
+}
+
+class _AbcMatrixState extends State<_AbcMatrix> {
+  Timer? _timer;
+  final math.Random _rnd = math.Random();
+  List<double> _drops = [];
+  double _w = -1;
+  static const double _col = 14.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 90), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final cols = (c.maxWidth / _col).floor().clamp(1, 200);
+      if (_drops.length != cols || _w != c.maxWidth) {
+        _w = c.maxWidth;
+        _drops =
+            List<double>.generate(cols, (_) => _rnd.nextInt(40).toDouble());
+      }
+      return CustomPaint(
+        size: Size(c.maxWidth, c.maxHeight),
+        painter: _AbcMatrixPainter(_drops, _rnd),
+      );
+    });
+  }
+}
+
+class _AbcMatrixPainter extends CustomPainter {
+  final List<double> drops;
+  final math.Random rnd;
+  static const double _col = 14.0;
+  _AbcMatrixPainter(this.drops, this.rnd);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tp = TextPainter(textDirection: TextDirection.ltr);
+    for (int i = 0; i < drops.length; i++) {
+      final ch = _abcMatrixChars[rnd.nextInt(_abcMatrixChars.length)];
+      tp.text = TextSpan(
+          text: ch,
+          style: const TextStyle(
+              color: Color(0x4DFFB300), fontSize: 13, fontFamily: 'monospace'));
+      tp.layout();
+      tp.paint(canvas, Offset(i * _col, drops[i] * _col));
+      if (drops[i] * _col > size.height && rnd.nextDouble() > 0.975) {
+        drops[i] = 0;
+      }
+      drops[i] += 1;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AbcMatrixPainter oldDelegate) => true;
+}
+
+// ── AbcInfo : titre ">_ abcinfo" (curseur clignotant) + tagline ─────
+class _AbcTitle extends StatefulWidget {
+  const _AbcTitle();
+  @override
+  State<_AbcTitle> createState() => _AbcTitleState();
+}
+
+class _AbcTitleState extends State<_AbcTitle> {
+  Timer? _t;
+  bool _on = true;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 550), (_) {
+      if (mounted) setState(() => _on = !_on);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const amber = Color(0xFFFFB300);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 12),
+      child: Column(
+        children: [
+          RichText(
+            textAlign: TextAlign.center,
+            text: TextSpan(children: [
+              const TextSpan(
+                  text: '>_ ',
+                  style: TextStyle(
+                      fontFamily: 'ShareTechMono',
+                      color: amber,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 26)),
+              const TextSpan(
+                  text: 'abcinfo',
+                  style: TextStyle(
+                      fontFamily: 'ShareTechMono',
+                      color: amber,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 26)),
+              TextSpan(
+                  text: '▌',
+                  style: TextStyle(
+                      fontFamily: 'ShareTechMono',
+                      color: _on ? amber : Colors.transparent,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 26)),
+            ]),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 3),
+            child: Text('Service en informatique',
+                style: TextStyle(
+                    fontFamily: 'ShareTechMono',
+                    color: Color(0xFF94A3B8),
+                    fontSize: 11,
+                    letterSpacing: 0.5)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── AbcInfo : pied de page (liens cliquables) ──────────────────────
+class _AbcFooter extends StatelessWidget {
+  const _AbcFooter();
+
+  void _open(String url) {
+    try {
+      launchUrl(Uri.parse(url));
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const grey = TextStyle(
+        fontFamily: 'ShareTechMono',
+        color: Color(0xFFFFB300),
+        fontSize: 11,
+        height: 1.6);
+    const link = TextStyle(
+        fontFamily: 'ShareTechMono',
+        color: Color(0xFFFFB300),
+        fontSize: 11,
+        height: 1.6);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 18, 8, 10),
+      child: Column(
+        children: [
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text('Eric Miermon Informatique - ', style: grey),
+              GestureDetector(
+                  onTap: () => _open('https://www.abcinfo.ch'),
+                  child: const Text('www.abcinfo.ch', style: link)),
+            ],
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              GestureDetector(
+                  onTap: () => _open('tel:+41223205600'),
+                  child: const Text('+41 (0)22 320 56 00', style: link)),
+              const Text(' - ', style: grey),
+              GestureDetector(
+                  onTap: () => _open('mailto:contact@abcinfo.ch'),
+                  child: const Text('contact@abcinfo.ch', style: link)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

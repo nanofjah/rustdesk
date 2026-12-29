@@ -61,3 +61,6 @@ flutter/web/
 # Local git worktrees
 .worktrees/
 flutter/*.sh
+# --- AbcInfo : assets de branding ---
+!flutter/assets/icon.png
+!flutter/assets/hero-bg.jpg

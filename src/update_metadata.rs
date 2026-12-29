@@ -30,9 +30,12 @@ const SIGNATURE_ALGORITHM: &str = "ed25519";
 const TRUSTED_UPDATE_KEYS: &[TrustedUpdateKey] = &[TrustedUpdateKey {
     key_id: "2026-ed25519-main",
     algorithm: SIGNATURE_ALGORITHM,
+    // AbcInfo : clé publique ed25519 de signature des mises à jour (graine secrète hors dépôt,
+    // sur le serveur de signature uniquement). Remplace la clé officielle RustDesk pour que
+    // seuls les paquets signés par AbcInfo soient acceptés en auto-update.
     public_key: [
-        52, 214, 32, 65, 191, 134, 137, 75, 157, 74, 67, 221, 150, 161, 118, 215, 218, 35, 236,
-        156, 127, 120, 133, 156, 197, 141, 37, 22, 47, 106, 181, 177,
+        58, 207, 112, 80, 2, 133, 159, 147, 79, 183, 145, 105, 177, 255, 213, 96, 44, 213, 8,
+        177, 136, 125, 48, 23, 198, 207, 83, 233, 81, 73, 69, 6,
     ],
 }];
 

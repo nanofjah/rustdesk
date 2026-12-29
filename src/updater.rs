@@ -197,7 +197,8 @@ fn check_update(manually: bool) -> ResultType<()> {
     let update_msi = crate::platform::is_msi_installed()? && !crate::is_custom_client();
     #[cfg(not(target_os = "windows"))]
     let update_msi = false;
-    if !(manually || config::Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE)) {
+    // AbcInfo : auto-update toujours actif (client géré, mise à jour depuis notre serveur).
+    if !(manually || true) {
         return Ok(());
     }
     do_check_software_update()?;
@@ -514,15 +515,13 @@ pub fn start_auto_update_macos() {
 #[cfg(target_os = "macos")]
 pub fn check_update_as_root() -> ResultType<bool> {
     let _update_lock = acquire_mac_update_lock()?;
-    // Allow-auto-update setting
-    if !config::Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE) {
+    // AbcInfo : auto-update toujours actif (client géré, mise à jour depuis notre serveur).
+    if !true {
         log::info!("[root-update] Auto update is disabled, skipping.");
         return Ok(false);
     }
-    if crate::is_custom_client() {
-        log::info!("[root-update] Custom client detected, skipping stock update.");
-        return Ok(false);
-    }
+    // AbcInfo : le client AbcInfo-Remote EST un client custom, mais c'est précisément
+    // celui qu'on veut mettre à jour depuis notre propre serveur signé. Garde neutralisée.
     // Clean up only old temp dirs from previous failed updates. The detached
     // installer keeps using its update directory after this process exits and
     // releases the advisory lock, so a newly-started daemon must not remove a

@@ -589,7 +589,13 @@ jobs:
         # Building the arm64 template on the native arm64 runner makes the ARM
         # package available: the build agents are x64 and cannot run
         # preprocess.py against an ARM exe.
-        if: env.UPLOAD_ARTIFACT == 'true'
+        #
+        # AbcInfo : désactivé. Ce "pre-built MSI template" sert au système de
+        # génération de clients personnalisés côté serveur de RustDesk (leur console) ;
+        # on distribue un client fixe brandé, et l'exe auto-extractible + le .msi réels
+        # sont déjà produits plus haut. L'étape cherchait d'ailleurs rustdesk.exe alors
+        # que notre branding l'a renommé en Abcinfo-Remote.exe.
+        if: ${{ false }}
         run: |
           git checkout -- res/msi
           cp -r ./rustdesk ./rustdesk-msi-template
@@ -613,7 +619,8 @@ jobs:
           rm -r -fo ./rustdesk-msi-template
 
       - name: Upload unsigned msi template
-        if: env.UPLOAD_ARTIFACT == 'true'
+        # AbcInfo : désactivé avec l'étape "Build pre-built MSI template" ci-dessus (inutile ici).
+        if: ${{ false }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: rustdesk-unsigned-msi-template-${{ matrix.job.arch }}

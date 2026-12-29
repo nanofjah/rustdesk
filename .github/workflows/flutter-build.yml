@@ -299,6 +299,9 @@ jobs:
       - name: Replace engine with rustdesk custom flutter engine
         if: ${{ matrix.job.arch == 'x86_64' }}
         run: |
+          # AbcInfo : subosito n'exporte plus flutter dans le PATH de ce step pwsh
+          # (dérive runner GitHub). On le remet via FLUTTER_ROOT (bien défini).
+          $env:Path = "$env:FLUTTER_ROOT\bin;" + $env:Path
           flutter doctor -v
           flutter precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
@@ -313,6 +316,7 @@ jobs:
         if: ${{ matrix.job.arch == 'x86_64' }}
         shell: bash
         run: |
+          export PATH="$(cygpath -u "$FLUTTER_ROOT")/bin:$PATH"
           cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
           cd $(dirname $(dirname $(which flutter)))
           if [[ "3.24.5" == ${{env.FLUTTER_VERSION}} ]]; then

@@ -51,7 +51,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   var watchIsCanRecordAudio = false;
   Timer? _updateTimer;
   bool isCardClosed = false;
-  final _updateBannerClosed = false.obs;
 
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
@@ -431,19 +430,21 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget buildUpdateBanner() {
     return Obx(() {
       final updateUrl = stateGlobal.updateUrl.value;
-      final visible = (isWindows || isMacOS) &&
-          updateUrl.isNotEmpty &&
-          !_updateBannerClosed.value;
       // La fenetre est ajustee a son contenu : la reajuster quand le bandeau change.
       if (bind.isIncomingOnly() && isInHomePage()) {
         Future.delayed(const Duration(milliseconds: 300), _updateWindowSize);
       }
-      if (!visible) return const SizedBox.shrink();
+      if (!(isWindows || isMacOS) || updateUrl.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      // Lue dans l'adresse recue : mainGetNewVersion() peut encore etre vide ici.
+      final newVersion =
+          RegExp(r'\d+(\.\d+)+').firstMatch(updateUrl.split('/').last)?[0] ??
+              '';
       return AbcUpdateBanner(
-        text: translate('update-available-tip'),
+        text: translate('update-available-{$newVersion}-tip'),
         buttonText: translate('Update'),
         onUpdate: () => handleUpdate(updateUrl),
-        onClose: () => _updateBannerClosed.value = true,
       );
     });
   }

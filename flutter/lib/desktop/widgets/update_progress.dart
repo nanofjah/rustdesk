@@ -9,6 +9,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 const _eventKeyUpdateMe = 'update-me';
 
+// AbcInfo : message court pour le client, le detail reste dans le journal.
+const _updateErrorText = 'Update error';
+// Pas une panne : une session est en cours, le client doit savoir quoi faire.
+const _updateActiveSessionTip = 'update-active-session-tip';
+
 // AbcInfo : secours si le remplacement automatique echoue.
 String get _manualDownloadUrl =>
     'https://remote.abcinfo.ch/${isWindows ? 'pc' : 'mac'}';
@@ -103,8 +108,14 @@ Future<void> _showVerifyingUpdate() async {
 void _showUpdateError(String releasePageUrl, String error) {
   debugPrint('Update error: $error');
   gFFI.dialogManager.dismissAll();
-  msgBox(gFFI.sessionId, 'custom-nocancel-nook-hasclose', 'Error', error,
-      _manualDownloadUrl, gFFI.dialogManager);
+  final isActiveSession = error == _updateActiveSessionTip;
+  msgBox(
+      gFFI.sessionId,
+      'custom-nocancel-nook-hasclose',
+      'Error',
+      isActiveSession ? error : _updateErrorText,
+      isActiveSession ? '' : _manualDownloadUrl,
+      gFFI.dialogManager);
 }
 
 class UpdateProgress extends StatefulWidget {
@@ -177,7 +188,7 @@ class UpdateProgressState extends State<UpdateProgress> {
     debugPrint('Download new version error: $error');
     final msgBoxType = 'custom-nocancel-nook-hasclose';
     final msgBoxTitle = 'Error';
-    final msgBoxText = 'download-new-version-failed-tip';
+    final msgBoxText = _updateErrorText;
     final dialogManager = gFFI.dialogManager;
     final releasePageUrl = widget.releasePageUrl;
 

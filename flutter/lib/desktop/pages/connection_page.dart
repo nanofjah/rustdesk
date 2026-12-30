@@ -125,10 +125,12 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
                         : Color.fromARGB(255, 224, 79, 95)),
               ),
             ).marginSymmetric(horizontal: em),
-            Container(
-              width: isIncomingOnly ? 226 : null,
-              child: _buildConnStatusMsg(),
-            ),
+            if (isIncomingOnly) ...[
+              Expanded(child: _buildConnStatusMsg()),
+              // AbcInfo : version de l'app, toujours visible.
+              const AbcVersionLabel(),
+            ] else
+              _buildConnStatusMsg(),
             // stop
             if (!isIncomingOnly) startServiceWidget(),
             // ready && public
@@ -184,6 +186,29 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
     try {
       stateGlobal.videoConnCount.value = status['video_conn_count'] as int;
     } catch (_) {}
+  }
+}
+
+/// AbcInfo : version de l'app, en petit, a droite de l'etat de connexion.
+class AbcVersionLabel extends StatefulWidget {
+  const AbcVersionLabel({Key? key}) : super(key: key);
+
+  @override
+  State<AbcVersionLabel> createState() => _AbcVersionLabelState();
+}
+
+class _AbcVersionLabelState extends State<AbcVersionLabel> {
+  final Future<String> _version = bind.mainGetVersion();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: _version,
+      builder: (_, data) => Text(
+        data.hasData ? 'Version ${data.data}' : '',
+        style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+      ),
+    ).marginOnly(left: 8, right: 6);
   }
 }
 

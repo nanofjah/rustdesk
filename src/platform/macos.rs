@@ -1134,6 +1134,48 @@ pub fn update_to_verified_dmg(
     Ok(())
 }
 
+/// AbcInfo : client lance sans installation (pas de service). Remplace l'app a l'endroit
+/// d'ou elle a ete lancee, sans mot de passe administrateur, puis la relance.
+pub fn update_portable_to_verified_dmg(
+    file: &str,
+    expected_sha256: &str,
+    expected_size: u64,
+) -> ResultType<()> {
+    let exe = std::env::current_exe()?;
+    let current = exe
+        .ancestors()
+        .nth(3)
+        .filter(|path| path.extension().is_some_and(|ext| ext == "app"))
+        .ok_or_else(|| anyhow!("Unknown app directory of current exe file: {:?}", exe))?;
+    let verified_dmg = copy_and_verify_dmg_file(file, expected_sha256, Some(expected_size))?;
+    let (app, old) = {
+        let guard = attach_dmg(verified_dmg_path(&verified_dmg)?)?;
+        let source = Path::new(guard.mount_point()).join(format!("{}.app", crate::get_app_name()));
+        verify_update_app_identity(current, &source)?;
+        crate::portable_update::replace_current_app(&source, current)?
+    };
+    drop(verified_dmg);
+    std::fs::remove_file(file).ok();
+    // Attend la fermeture de cette app, efface l'ancienne version, puis ouvre la nouvelle.
+    const RELAUNCH: &str = r#"
+while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.1; done
+/bin/rm -rf "$3"
+exec /usr/bin/open -n "$2"
+"#;
+    Command::new("/bin/sh")
+        .args(["-c", RELAUNCH, "abcinfo-update"])
+        .arg(std::process::id().to_string())
+        .arg(&app)
+        .arg(&old)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()?;
+    quit_gui();
+    Ok(())
+}
+
 fn update_from_verified_dmg(verified_dmg: &VerifiedDmg) -> ResultType<()> {
     println!("Starting update from verified DMG");
     update_me_from_source(verified_dmg_update_source(verified_dmg)?)?;

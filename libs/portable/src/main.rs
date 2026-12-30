@@ -22,6 +22,11 @@ const APP_PREFIX: &str = "rustdesk";
 #[cfg(windows)]
 const VERIFIED_UPDATE_FILE_PREFIX: &str = "rustdesk-verified-";
 const APPNAME_RUNTIME_ENV_KEY: &str = "RUSTDESK_APPNAME";
+// AbcInfo : mise a jour en un clic sans installation (voir src/portable_update.rs).
+#[cfg(windows)]
+const PORTABLE_EXE_ENV_KEY: &str = "ABCINFO_PORTABLE_EXE";
+#[cfg(windows)]
+const PORTABLE_UPDATED_ENV_KEY: &str = "ABCINFO_PORTABLE_UPDATED";
 #[cfg(windows)]
 const SET_FOREGROUND_WINDOW_ENV_KEY: &str = "SET_FOREGROUND_WINDOW";
 
@@ -173,6 +178,15 @@ fn setup(
         }
     };
 
+    #[cfg(windows)]
+    if std::env::var_os(PORTABLE_UPDATED_ENV_KEY).is_some() {
+        std::env::remove_var(PORTABLE_UPDATED_ENV_KEY);
+        if !win::wait_until_unlocked(&dir.join(&reader.exe)) {
+            eprintln!("previous version is still running");
+            return None;
+        }
+    }
+
     let mut ts = 0;
     if clear || !is_timestamp_matches(&dir, &mut ts) {
         #[cfg(windows)]
@@ -241,6 +255,7 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(winapi::um::winbase::CREATE_NO_WINDOW);
+        cmd.env(PORTABLE_EXE_ENV_KEY, &exe);
         if _ui {
             cmd.env(SET_FOREGROUND_WINDOW_ENV_KEY, "1");
         }
@@ -368,6 +383,19 @@ mod win {
             .creation_flags(winapi::um::winbase::CREATE_NO_WINDOW)
             .output();
         let _allow_err = std::fs::copy(src, &format!("{}\\{}", dir.to_string_lossy(), tgt));
+    }
+
+    /// Attend que l'ancienne version ait libere ses fichiers avant de les remplacer : Windows
+    /// refuse d'ouvrir en ecriture un exe en cours d'execution.
+    pub(super) fn wait_until_unlocked(exe: &Path) -> bool {
+        for _ in 0..150 {
+            match fs::OpenOptions::new().write(true).open(exe) {
+                Ok(_) => return true,
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => return true,
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(200)),
+            }
+        }
+        false
     }
 
     /// Check if the executable is a Quick Support version.

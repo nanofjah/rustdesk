@@ -9,6 +9,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 const _eventKeyUpdateMe = 'update-me';
 
+// AbcInfo : secours si le remplacement automatique echoue.
+String get _manualDownloadUrl =>
+    'https://remote.abcinfo.ch/${isWindows ? 'pc' : 'mac'}';
+
 Future<void> _handleUpdateMe(
     String releasePageUrl, Map<String, dynamic> evt) async {
   platformFFI.unregisterEventHandler(_eventKeyUpdateMe, _eventKeyUpdateMe);
@@ -100,7 +104,7 @@ void _showUpdateError(String releasePageUrl, String error) {
   debugPrint('Update error: $error');
   gFFI.dialogManager.dismissAll();
   msgBox(gFFI.sessionId, 'custom-nocancel-nook-hasclose', 'Error', error,
-      releasePageUrl, gFFI.dialogManager);
+      _manualDownloadUrl, gFFI.dialogManager);
 }
 
 class UpdateProgress extends StatefulWidget {
@@ -182,7 +186,7 @@ class UpdateProgressState extends State<UpdateProgress> {
     }
 
     jumplink() {
-      launchUrl(Uri.parse(releasePageUrl));
+      launchUrl(Uri.parse(_manualDownloadUrl));
       dialogManager.dismissAll();
     }
 
@@ -253,7 +257,7 @@ class UpdateProgressState extends State<UpdateProgress> {
           _onError('The download file size is 0.');
         } else {
           setState(() {});
-          updateMsgBox();
+          startUpdate();
         }
       } else {
         setState(() {});
@@ -261,31 +265,18 @@ class UpdateProgressState extends State<UpdateProgress> {
     }
   }
 
-  void updateMsgBox() {
+  // AbcInfo : le client a deja clique sur "Mettre a jour", on enchaine sans autre question.
+  Future<void> startUpdate() async {
     final releasePageUrl = widget.releasePageUrl;
-    final downloadUrl = widget.downloadUrl;
-    msgBox(
-      gFFI.sessionId,
-      'custom-nocancel',
-      '{$appName} Update',
-      '{$appName}-to-update-tip',
-      '',
-      gFFI.dialogManager,
-      onSubmit: () async {
-        debugPrint('Downloaded, update to new version now');
-        platformFFI.registerEventHandler(_eventKeyUpdateMe, _eventKeyUpdateMe,
-            (evt) => _handleUpdateMe(releasePageUrl, evt),
-            replace: true);
-        try {
-          await bind.mainSetCommon(key: 'update-me', value: downloadUrl);
-        } catch (error) {
-          platformFFI.unregisterEventHandler(
-              _eventKeyUpdateMe, _eventKeyUpdateMe);
-          _showUpdateError(releasePageUrl, error.toString());
-        }
-      },
-      submitTimeout: 5,
-    );
+    platformFFI.registerEventHandler(_eventKeyUpdateMe, _eventKeyUpdateMe,
+        (evt) => _handleUpdateMe(releasePageUrl, evt),
+        replace: true);
+    try {
+      await bind.mainSetCommon(key: 'update-me', value: widget.downloadUrl);
+    } catch (error) {
+      platformFFI.unregisterEventHandler(_eventKeyUpdateMe, _eventKeyUpdateMe);
+      _showUpdateError(releasePageUrl, error.toString());
+    }
   }
 
   @override

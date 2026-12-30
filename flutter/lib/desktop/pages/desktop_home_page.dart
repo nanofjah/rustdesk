@@ -13,6 +13,7 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/desktop/widgets/abc_update_banner.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -50,6 +51,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   var watchIsCanRecordAudio = false;
   Timer? _updateTimer;
   bool isCardClosed = false;
+  final _updateBannerClosed = false.obs;
 
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
@@ -87,6 +89,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           child: loadPowered(context),
         ),
       const _AbcTitle(),
+      buildUpdateBanner(),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
@@ -424,6 +427,27 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
+  // AbcInfo : un clic telecharge, remplace et relance l'app, meme non installee.
+  Widget buildUpdateBanner() {
+    return Obx(() {
+      final updateUrl = stateGlobal.updateUrl.value;
+      final visible = (isWindows || isMacOS) &&
+          updateUrl.isNotEmpty &&
+          !_updateBannerClosed.value;
+      // La fenetre est ajustee a son contenu : la reajuster quand le bandeau change.
+      if (bind.isIncomingOnly() && isInHomePage()) {
+        Future.delayed(const Duration(milliseconds: 300), _updateWindowSize);
+      }
+      if (!visible) return const SizedBox.shrink();
+      return AbcUpdateBanner(
+        text: translate('update-available-tip'),
+        buttonText: translate('Update'),
+        onUpdate: () => handleUpdate(updateUrl),
+        onClose: () => _updateBannerClosed.value = true,
+      );
+    });
+  }
+
   Widget buildHelpCards(String updateUrl) {
     if (isWindows &&
         !bind.isDisableInstallation() &&
@@ -435,32 +459,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         await rustDeskWinManager.closeAllSubWindows();
         await start_service(true);
       });
-    }
-    if (!bind.isCustomClient() &&
-        updateUrl.isNotEmpty &&
-        !isCardClosed &&
-        bind.mainUriPrefixSync().contains('rustdesk')) {
-      final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
-      String btnText = isToUpdate ? 'Update' : 'Download';
-      GestureTapCallback onPressed = () async {
-        final Uri url = Uri.parse('https://rustdesk.com/download');
-        await launchUrl(url);
-      };
-      if (isToUpdate) {
-        onPressed = () {
-          handleUpdate(updateUrl);
-        };
-      }
-      return buildInstallCard(
-          "Status",
-          "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} (${bind.mainGetNewVersion()}).",
-          btnText,
-          onPressed,
-          closeButton: true,
-          help: isToUpdate ? 'Changelog' : null,
-          link: isToUpdate
-              ? 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}'
-              : null);
     }
     if (systemError.isNotEmpty) {
       return buildInstallCard("", systemError, "", () {});

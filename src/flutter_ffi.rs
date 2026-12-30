@@ -2852,6 +2852,9 @@ pub fn main_get_common_sync(key: String) -> SyncReturn<String> {
 }
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
+const UPDATE_ACTIVE_SESSION_TIP: &str = "update-active-session-tip";
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn push_update_me_error(error: String) {
     let data = HashMap::from([("name", "update-me".to_owned()), ("error", error)]);
     let _res = flutter::push_global_event(
@@ -2864,8 +2867,13 @@ fn push_update_me_error(error: String) {
 fn verified_update_artifact_for_release_page_url(
     release_page_url: &str,
 ) -> ResultType<crate::update_metadata::VerifiedUpdateArtifact> {
+    // AbcInfo : la mise a jour ferme l'app, jamais pendant une session.
+    if !crate::updater::has_no_active_conns() {
+        hbb_common::bail!(UPDATE_ACTIVE_SESSION_TIP);
+    }
     #[cfg(target_os = "windows")]
-    let update_msi = crate::platform::windows::is_msi_installed()? && !crate::is_custom_client();
+    // AbcInfo : is_msi_installed() echoue si l'app n'est pas installee, ne pas l'appeler pour nous.
+    let update_msi = !crate::is_custom_client() && crate::platform::windows::is_msi_installed()?;
     #[cfg(target_os = "macos")]
     let update_msi = false;
     let query = crate::updater::current_update_artifact_query(update_msi);
@@ -2948,6 +2956,11 @@ pub fn main_set_common(_key: String, _value: String) {
                 serde_json::ser::to_string(&data).unwrap_or("".to_owned()),
             );
         } else if _key == "update-me" {
+            // Une session a pu commencer pendant le telechargement.
+            if !crate::updater::has_no_active_conns() {
+                push_update_me_error(UPDATE_ACTIVE_SESSION_TIP.to_owned());
+                return;
+            }
             let artifact = match crate::updater::verified_update_artifact_for_download_url(&_value)
             {
                 Ok(artifact) => artifact,
@@ -2975,17 +2988,35 @@ pub fn main_set_common(_key: String, _value: String) {
                 new_version_file_str
             );
             #[cfg(target_os = "windows")]
-            let update_res = crate::platform::update_to_verified(
-                new_version_file_str,
-                &artifact.sha256,
-                artifact.size,
-            );
+            let update_res = if crate::portable_update::is_portable() {
+                crate::portable_update::update_portable(
+                    new_version_file_str,
+                    &artifact.sha256,
+                    artifact.size,
+                )
+            } else if crate::platform::is_installed() {
+                crate::platform::update_to_verified(
+                    new_version_file_str,
+                    &artifact.sha256,
+                    artifact.size,
+                )
+            } else {
+                Err(hbb_common::anyhow::anyhow!("portable executable not found"))
+            };
             #[cfg(target_os = "macos")]
-            let update_res = crate::platform::macos::update_to_verified_dmg(
-                new_version_file_str,
-                &artifact.sha256,
-                Some(artifact.size),
-            );
+            let update_res = if crate::platform::is_installed_daemon(false) {
+                crate::platform::macos::update_to_verified_dmg(
+                    new_version_file_str,
+                    &artifact.sha256,
+                    Some(artifact.size),
+                )
+            } else {
+                crate::platform::macos::update_portable_to_verified_dmg(
+                    new_version_file_str,
+                    &artifact.sha256,
+                    artifact.size,
+                )
+            };
             if update_res.is_err() {
                 crate::updater::remove_update_file(&new_version_file);
             }

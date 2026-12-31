@@ -194,6 +194,7 @@ jobs:
       target_version: Windows10
 
   build-for-windows-flutter:
+    if: false # BRANCHE MAC SEUL : Windows deja construit (run 52852364875)
     name: ${{ matrix.job.target }}
     needs: [build-RustDeskTempTopMostWindow, generate-bridge]
     runs-on: ${{ matrix.job.os }}
@@ -1030,10 +1031,11 @@ jobs:
               arch: x86_64,
               vcpkg-triplet: x64-osx,
             }
+          # AbcInfo : macos-15 et non macos-26, dont les machines arm64 manquent (6 annulations
+          # sur 9 depuis le 29.12.2026). Xcode 26 est choisi plus bas, comme sur macos-26.
           - {
               target: aarch64-apple-darwin,
-              os: macos-26,
-              # extra-build-args: "--disable-flutter-texture-render", # disable this for mac, because we see a lot of users reporting flickering both on arm and x64, and we can not confirm if texture rendering has better performance if htere is no vram, https://github.com/rustdesk/rustdesk/issues/6296
+              os: macos-15,
               extra-build-args: "--screencapturekit",
               extra-cargo-features: ",screencapturekit",
               arch: aarch64,
@@ -1053,6 +1055,13 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+      - name: Choisir Xcode 26 (macos-15 utilise Xcode 16 par defaut)
+        if: ${{ matrix.job.os == 'macos-15' }}
+        shell: bash
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
 
       - name: Injecter le relais AbcInfo dans config.rs (macOS, perl portable)
         shell: bash
@@ -1136,10 +1145,45 @@ jobs:
           nasm --version
 
       - name: Install flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_MACOS_ARM_VERSION }}
+        # AbcInfo : l'action telecharge 2 Go d'une traite et echoue a la moindre coupure
+        # (curl 56, deux fois de suite). Ici : reprise la ou ca s'est arrete + controle SHA-256.
+        shell: bash
+        env:
+          SDK_X64_SHA256: 4ffed93b2059aa4cfa829723ce3a31c48988bbdbfc014af870c7dfe937ecc0fa
+          SDK_ARM64_SHA256: 9b5849dec51d5f6f9ee55f5e8fb67d07236369e2f5ab4c834a9a81d96f826dc0
+        run: |
+          V="$FLUTTER_MACOS_ARM_VERSION"
+          if [ "${{ matrix.job.arch }}" = "aarch64" ]; then
+              F="flutter_macos_arm64_$V-stable.zip"; SHA="$SDK_ARM64_SHA256"
+          else
+              F="flutter_macos_$V-stable.zip"; SHA="$SDK_X64_SHA256"
+          fi
+          Z="$RUNNER_TEMP/$F"
+          ok=0
+          for i in $(seq 1 30); do
+              if curl -fsS --http1.1 --connect-timeout 15 --speed-limit 100000 --speed-time 20 \
+                   -C - -o "$Z" "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/$F"; then
+                  ok=1; break
+              fi
+              echo "coupure $i a $(stat -f %z "$Z" 2>/dev/null || echo 0) octets, reprise"
+              sleep 5
+          done
+          [ "$ok" = 1 ] || { echo "telechargement impossible"; exit 1; }
+          echo "$SHA  $Z" | shasum -a 256 -c -
+          D="$RUNNER_TEMP/flutter-sdk"
+          mkdir -p "$D"
+          unzip -q -o "$Z" -d "$D"
+          rm -f "$Z"
+          {
+              echo "FLUTTER_ROOT=$D/flutter"
+              echo "PUB_CACHE=$HOME/.pub-cache"
+          } >> "$GITHUB_ENV"
+          {
+              echo "$D/flutter/bin"
+              echo "$D/flutter/bin/cache/dart-sdk/bin"
+              echo "$HOME/.pub-cache/bin"
+          } >> "$GITHUB_PATH"
+          "$D/flutter/bin/flutter" --version
 
       - name: Keep CocoaPods for Flutter 3.44 (arm64)
         # 3.44 turns on Swift Package Manager by default, which would migrate Runner.xcodeproj and
@@ -2566,7 +2610,7 @@ jobs:
   # the drm backend and libdrmtap, off until allow-drm-capture is on.
   # Built only when uploading (nightly, tags), as build-rustdesk-linux builds aarch64.
   build-rustdesk-linux-riscv64:
-    if: ${{ inputs.upload-artifact }}
+    if: false # BRANCHE MAC SEUL
     needs: [generate-bridge]
     name: build rustdesk linux riscv64
     runs-on: ubuntu-24.04
